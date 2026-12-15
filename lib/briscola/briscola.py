@@ -65,12 +65,10 @@ class BriscolaDeck:
 
     def shuffle(self, seed=None):
         """
-        Shuffle the deck.
+        Shuffle the deck. `seed` may be an int, a np.random.Generator (used
+        as-is, so the caller controls the stream), or None (fresh entropy).
         """
-        if seed is not None:
-            np.random.default_rng(seed).shuffle(self.cards)
-        else:
-            np.random.shuffle(self.cards)
+        np.random.default_rng(seed).shuffle(self.cards)
 
     def take(self, n: int) -> List[BriscolaCard]:
         """

@@ -1,5 +1,7 @@
 from typing import List, Tuple, Optional
 
+import numpy as np
+
 from lib.briscola.briscola import BriscolaDeck, BriscolaCard, BriscolaPlayer
 
 HAND_SIZE = 3
@@ -12,8 +14,10 @@ class BriscolaGame:
         if goes_first < 0 or goes_first >= players:
             raise ValueError(f"Invalid first player index: {goes_first}")
 
+        # One generator per game: no global numpy state, reproducible from `seed`.
+        self.rng = np.random.default_rng(seed)
         deck = BriscolaDeck()
-        deck.shuffle(seed)
+        deck.shuffle(self.rng)
         briscola = deck.take(1)[0]
 
         self.deck = deck
@@ -98,12 +102,19 @@ class BriscolaGame:
             raise Exception("players have cards")
 
     def deal_cards(self, n):
-        cards = self.deck.take(n * len(self.players))
-        if len(cards) < n * len(self.players):
+        """
+        Deal n cards to each player, one at a time in turn order starting from
+        `action_on` (the trick winner after a trick; the leader at the start).
+        When the deck runs short the face-up briscola is the final card, so it
+        goes to the last player in draw order.
+        """
+        num = len(self.players)
+        cards = self.deck.take(n * num)
+        if len(cards) < n * num:
             cards.append(self.briscola)
-        split_cards = [cards[i :: len(self.players)] for i in range(len(self.players))]
-        for i, player in enumerate(self.players):
-            player.hand.extend(split_cards[i])
+        draw_order = self.trick_order()
+        for i, seat in enumerate(draw_order):
+            self.players[seat].hand.extend(cards[i::num])
 
     def needs_redeal(self) -> bool:
         return (
@@ -123,6 +134,15 @@ class BriscolaGame:
 
     def game_over(self) -> bool:
         return len(self.deck.cards) == 0 and all(len(p.hand) == 0 for p in self.players)
+
+    def winners(self) -> List[int]:
+        """
+        Seats with the highest score. More than one means the game is a draw
+        (e.g. 60-60 in 2 players); no seat is favoured by index.
+        """
+        scores = [p.score() for p in self.players]
+        top = max(scores)
+        return [i for i, s in enumerate(scores) if s == top]
 
     def leaders(self) -> List[tuple[int, int]]:
         scores = [(p.score(), i) for i, p in enumerate(self.players)]

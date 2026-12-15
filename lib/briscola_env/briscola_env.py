@@ -44,9 +44,12 @@ class BriscolaEnv(AECEnv):
         }
 
     def reset(self, seed=None, options=None):
-        starting_player = np.random.default_rng(seed).choice(self.num_players)
+        if seed is not None or not hasattr(self, "_rng"):
+            self._rng = np.random.default_rng(seed)
+        starting_player = int(self._rng.integers(self.num_players))
+        game_seed = int(self._rng.integers(2**32))
         self.game = BriscolaGame(
-            players=self.num_players, goes_first=starting_player, seed=seed
+            players=self.num_players, goes_first=starting_player, seed=game_seed
         )
 
         self.agents = self.possible_agents[:][: self.num_players]
