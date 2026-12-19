@@ -37,7 +37,8 @@ class SelfPlayEnv(gym.Env):
         reward_mode: str = "rank",
     ):
         """``learner_seat=None`` draws a random seat each game. ``opponent`` defaults to random
-        play; call ``set_opponent`` to swap in the current policy (self-play) or a pool."""
+        play; call ``set_opponent`` to swap in the current policy (self-play) or a pool.
+        An opponent with a ``new_game(opponent_seats)`` method is told about each new game."""
         super().__init__()
         self.num_players = num_players
         self.fixed_seat = learner_seat
@@ -86,6 +87,9 @@ class SelfPlayEnv(gym.Env):
             goes_first=int(self.np_random.integers(self.num_players)),
             seed=int(self.np_random.integers(2**32)),
         )
+        new_game = getattr(self._opponent(), "new_game", None)
+        if new_game is not None:
+            new_game([s for s in range(self.num_players) if s != self.learner_seat])
         self._advance()
         return self._obs(), {}
 
