@@ -1,71 +1,46 @@
 # Briscola-py
 
-Reinforcement learning for Briscola (2 players, or 4 players free-for-all) with MaskablePPO self-play.
-See `docs/architecture.md` for how it fits together (local notes, not committed).
+RL for briscola, using PPO. 2 players, or 4 players free-for-all.
 
-## Layout
+Play against the models in your browser: open `web/index.html` (no server needed). You can also play against the 2 or 4 player models in the terminal with `play_1v1.py`.
 
-- `lib/briscola/`: rules engine (`BriscolaGame`)
-- `lib/briscola_env/`: observation (`embedding.py`), terminal reward (`rewards.py`), `SelfPlayEnv` for training, PettingZoo `BriscolaEnv`
-- `lib/eval.py`: evaluation harness (random / heuristic / model agents, Wilson intervals, per-seat baselines)
-- `lib/onnxable.py`: ONNX export (the action mask is applied inside the graph)
-- `lib/briscola_env/opponents.py`: `SnapshotPool` (self-play against frozen past policies)
-- `train.py`: train, export ONNX, evaluate, write a JSON report (`--mlflow` to log the run)
-- `train_and_eval.ipynb`: notebook version of the same flow
-- `play_1v1.py`: play against a model in the terminal
-- `web/`: play in the browser against the models, the heuristic bot or random (see `web/README.md`)
+The 4 player model on https://briscola.io is the old one (see `models/legacy/`), it hasn't been updated yet.
+
+Export model for other platforms: https://stable-baselines3.readthedocs.io/en/master/guide/export.html#export-to-onnx (`lib/onnxable.py` does this, with the action mask applied inside the graph)
 
 ```
 uv sync
 uv run pytest
 uv run python train.py --players 4 --opponent pool --steps 2000000
 uv run python play_1v1.py --model models/<name>.zip
-open web/index.html          # play in the browser, no server needed
 ```
 
-## How it trains
+# Achievements
 
-One learner seat plays against opponents run inside the environment (the current policy, for self-play), so each
-training transition is from a single player's perspective. The only reward is at the end of the game: a rank-based
-outcome (win +1, draw 0, loss -1 in 2 players) plus a small points term. The observation includes the cards in
-hand, on the table, already played and still unseen, the briscola, the deck size and every player's score.
+## Best model
 
-## Results
+The best model trained here is still the 1v1 case. When briscola is played 1v1, the game becomes zero sum, making it better suited for PPO. The model wins 74% of games against random play from either seat (5000 games per seat), and beats the old 1v1 model 62-64% head to head.
 
-Evaluated with `lib/eval.py`: 5000 games per seat, winners decided by game points, ties split, identical deals
-for every seat. Win rates are per seat (range over seats). Models are 2M training steps; the committed ones are in
-`models/` with their JSON reports.
+<img src="assets/winrates_2p.png" width="474" alt="2 player model win rates by position vs random" />
 
-**2 players** (per-seat baseline 50%), `models/briscola_2p_self_2000k_s1`:
+Compared to random vs random
 
-| Opponent | Win rate |
-|---|---|
-| Random | 74% |
-| Heuristic bot (greedy, no card counting) | 43% |
-| Legacy 2p model, head-to-head | 62-64% |
+<img src="assets/random_2p.png" width="474" alt="All random policy win rates by position" />
 
-**4 players free-for-all** (per-seat baseline 25%), `models/briscola_4p_pool_2000k_s0`:
+Random vs random is now flat at about 50% per seat. The old chart showed 45/55 because the engine always dealt the briscola to the last seat, which also inflated the old model's numbers.
 
-| Opponents | Win rate |
-|---|---|
-| 3 random | 32-33% |
-| 3 heuristic bots | 14-16% |
-| 3 legacy 4p models | 28-29% |
+The 4-player model now clearly outperforms random play from each starting position, winning 32-33% against three random players (25% is a fair share). The old 4-player model turned out to be no better than random once measured on the fixed engine.
 
-For reference, the heuristic bot wins 76-78% vs random in 2p and 44-46% vs three randoms in 4p; the legacy 4p model
-is at the random level (26%). The new models beat the legacy ones clearly but are still weaker than the heuristic.
-Across two seeds each, 2M steps did no better than 1M in 2p, and the snapshot pool made no consistent difference.
+<img src="assets/winrates_4p.png" width="474" alt="4 player model win rates by position vs random" />
 
-The checkpoints in `models/legacy/` predate the engine, reward and observation fixes and don't load with the current
-code; see `models/legacy/README.md`. Earlier claims here (a "clear advantage" for 1v1, and that per-trick shaping
-helped) were measured with a reward pipeline that fed PPO running totals and often dropped the win bonus, and on an
-engine that always dealt the briscola to the last seat. They did not survive re-measurement.
+Neither model beats a simple 20-line heuristic bot yet (lead your cheapest card, take a trick cheaply when it has points). The 1v1 model wins 43% against it, and the 4-player model wins 14-16% against three of them.
 
-Play against the legacy 4-player model on https://briscola.io
+## Takeaways
 
-## Ideas
+Basing the reward function on the number of points gained per turn looked much more effective than a simple 1st/2nd/3rd place reward, but that turned out to be a bug. The reward PPO actually saw was a running total, the win bonus only showed up when the winner made the last move (41% of 1v1 games, 19.5% of 4-player games), and each seat's value was trained toward the opponent's next state. With that fixed, a reward for the final result only (plus a small points term) works better.
 
-- Larger rollouts / network, parallel envs (current settings are small: 160-step rollouts, 64x64 MLP).
-- Mix heuristic and random opponents into self-play.
-- Search (PIMC / ISMCTS with a learned value) rather than a pure policy network.
-- ONNX export notes: https://stable-baselines3.readthedocs.io/en/master/guide/export.html#export-to-onnx
+The bigger win was the observation. The model had no idea what the score was or which cards had already been played. Adding those took the 1v1 model from about 58% to 72% against random.
+
+Evaluating on 500 games wasn't enough (about ±4 points), so everything is now 5000 games per seat with confidence intervals, compared against a heuristic bot and not just random.
+
+CFR is probably not the right next step for the 4-player case, even with the similarity to poker. Bigger training runs, mixing the heuristic bot into self-play, and search at play time (sampling the other players' hands) look more promising.
