@@ -1,0 +1,2 @@
+web/vendor/** -diff linguist-vendored
+web/models.js -diff linguist-generated

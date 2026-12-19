@@ -1,0 +1,8 @@
+{
+  "2": [
+    { "name": "PPO self-play (2M)", "path": "models/briscola_2p_self_2000k_s1.onnx" }
+  ],
+  "4": [
+    { "name": "PPO snapshot pool (2M)", "path": "models/briscola_4p_pool_2000k_s0.onnx" }
+  ]
+}

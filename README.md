@@ -13,12 +13,14 @@ See `docs/architecture.md` for how it fits together (local notes, not committed)
 - `train.py`: train, export ONNX, evaluate, write a JSON report (`--mlflow` to log the run)
 - `train_and_eval.ipynb`: notebook version of the same flow
 - `play_1v1.py`: play against a model in the terminal
+- `web/`: play in the browser against the models, the heuristic bot or random (see `web/README.md`)
 
 ```
 uv sync
 uv run pytest
 uv run python train.py --players 4 --opponent pool --steps 2000000
 uv run python play_1v1.py --model models/<name>.zip
+open web/index.html          # play in the browser, no server needed
 ```
 
 ## How it trains

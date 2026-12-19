@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Briscola Table</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <h1>Briscola</h1>
+  <form id="settings" class="settings">
+    <label>Players
+      <select id="players"><option value="2">2</option><option value="4">4 (free-for-all)</option></select>
+    </label>
+    <span id="opponents" class="opponents"></span>
+    <label class="check"><input type="checkbox" id="hint"> Show model hint</label>
+    <button type="submit" id="new-game">New game</button>
+  </form>
+</header>
+
+<main class="layout">
+  <section class="table" id="table" aria-live="polite">
+    <div class="seat seat-top" data-pos="top"></div>
+    <div class="seat seat-left" data-pos="left"></div>
+    <div class="seat seat-right" data-pos="right"></div>
+    <div class="center">
+      <div class="trick" id="trick"></div>
+      <div class="stock">
+        <div class="deck-pile" id="deck"></div>
+        <div class="briscola" id="briscola"></div>
+      </div>
+      <p class="status" id="status">Loading…</p>
+    </div>
+    <div class="seat seat-bottom" data-pos="bottom"></div>
+    <div class="hand" id="hand"></div>
+  </section>
+
+  <aside class="side">
+    <h2>Score</h2>
+    <ol class="scores" id="scores"></ol>
+    <h2>Tricks</h2>
+    <ol class="log" id="log"></ol>
+  </aside>
+</main>
+
+<script src="engine.js"></script>
+<script src="models.js"></script>
+<script src="ort-loader.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
