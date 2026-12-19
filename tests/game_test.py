@@ -119,3 +119,46 @@ def test_env_reset_reproducible():
         return first + [env.game.briscola, env.agent_selection]
 
     assert run(3) == run(3)
+
+
+def _reference_trick_winner(trick, first_seat, trump, n):
+    """Independent formulation: trump beats lead suit beats everything else, then card strength."""
+    lead = trick[0].suit
+
+    def key(card):
+        tier = 2 if card.suit == trump else 1 if card.suit == lead else 0
+        return (tier, card.strength() if tier else 0)
+
+    best = max(range(len(trick)), key=lambda i: (key(trick[i]), -i))
+    return (first_seat + best) % n, trick[best]
+
+
+def test_trick_winner_matches_reference_over_random_games():
+    import numpy as np
+
+    tricks = 0
+    for players in (2, 4):
+        for seed in range(300):
+            game = BriscolaGame(players=players, goes_first=seed % players, seed=seed)
+            rng = np.random.default_rng(seed)
+            while not (game.game_over() and not game.trick):
+                if game.should_score_trick():
+                    expected = _reference_trick_winner(
+                        game.trick, game.trick_order()[0], game.trump_suit(), players
+                    )
+                    assert game.trick_winner() == expected
+                    game.score_trick()
+                    tricks += 1
+                    if game.needs_redeal():
+                        game.redeal()
+                    continue
+                hand = game.players[game.action_on].hand
+                game.play(hand[int(rng.integers(len(hand)))])
+    assert tricks == 300 * (20 + 10)
+
+
+def test_strength_order():
+    ranks_high_to_low = [1, 3, 10, 9, 8, 7, 6, 5, 4, 2]
+    strengths = [BriscolaCard("cups", r).strength() for r in ranks_high_to_low]
+    assert strengths == sorted(strengths, reverse=True)
+    assert sum(BriscolaCard("cups", r).score() for r in range(1, 11)) == 30
