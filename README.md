@@ -2,7 +2,7 @@
 
 RL for briscola, using PPO. 2 players, or 4 players free-for-all.
 
-Play against the models in your browser: open `web/index.html` (no server needed). You can also play against the 2 or 4 player models in the terminal with `play_1v1.py`.
+Play against the models in your browser: open `web/index.html` (no server needed).
 
 The 4 player model on https://briscola.io is the old one (see `models/legacy/`), it hasn't been updated yet.
 
@@ -12,7 +12,6 @@ Export model for other platforms: https://stable-baselines3.readthedocs.io/en/ma
 uv sync
 uv run pytest
 uv run python train.py --players 4 --opponent pool --steps 2000000
-uv run python play_1v1.py --model models/<name>.zip
 ```
 
 # Achievements
