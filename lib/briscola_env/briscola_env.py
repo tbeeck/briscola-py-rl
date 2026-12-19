@@ -1,8 +1,8 @@
 import numpy as np
 from gymnasium import spaces
 
-from lib.briscola.briscola import BriscolaCard
 from lib.briscola.game import BriscolaGame
+from lib.briscola_env.rewards import terminal_rewards
 from lib.briscola_env.embedding import (
     EMBEDDING_SHAPE,
     card_reverse_embedding,
@@ -21,8 +21,9 @@ class BriscolaEnv(AECEnv):
 
     metadata = {"name": "briscola", "render_modes": ["ansi"], "is_parallelizable": True}
 
-    def __init__(self, num_players=4):
+    def __init__(self, num_players=4, reward_mode="rank"):
         super().__init__()
+        self.reward_mode = reward_mode
         self.num_players = num_players
         self.possible_agents = [f"player_{i}" for i in range(self.num_players)]
         self.render_mode = "ansi"
@@ -63,36 +64,26 @@ class BriscolaEnv(AECEnv):
         self.agent_selection = self.agents[starting_player]
 
     def set_game_result(self):
-        placements = self.game.leaders()
-        placement_rewards = [120, 0, 0, 0]
-        for i in range(len(placements)):
-            _score, p = placements[i]
-            if i == 0:
-                self.infos[self.agents[p]]["wins"] += 1
-            a = self.agents[p]
-            self.rewards[a] += placement_rewards[i]
-            self.terminations[a] = True
-
-    def set_trick_result(self, winner_idx, who_played_what: list[tuple[int, BriscolaCard]]):
-        trick_points = sum(card.score() for _, card in who_played_what)
-        self.rewards[self.agents[winner_idx]] += trick_points
-        self.infos[self.agents[winner_idx]]["tricks"] += 1
-        for player_idx, card in who_played_what:
-            if player_idx == winner_idx:
-                continue
-            # Punish for playing a valuable card and not winning the trick
-            self.rewards[self.agents[player_idx]] -= card.score()
+        scores = [p.score() for p in self.game.players]
+        winners = self.game.winners()
+        for i, reward in enumerate(terminal_rewards(scores, self.reward_mode)):
+            agent = self.agents[i]
+            self.rewards[agent] += reward
+            self.terminations[agent] = True
+            if i in winners:
+                self.infos[agent]["wins"] += 1 / len(winners)
 
     def step(self, action):
         if self.terminations[self.agent_selection]:
             return self._was_dead_step(action)
+        # Rewards are per-step deltas: clear last step's before computing this step's.
+        self.rewards = {agent: 0 for agent in self.agents}
         self._cumulative_rewards[self.agent_selection] = 0
         played_card = card_reverse_embedding(action)
         self.game.play(played_card)
         if self.game.should_score_trick():
-            who_played_what = list(zip(self.game.trick_order(), list(self.game.trick)))
             winner = self.game.score_trick()
-            self.set_trick_result(winner, who_played_what)
+            self.infos[self.agents[winner]]["tricks"] += 1
 
         if self.game.needs_redeal():
             self.game.redeal()

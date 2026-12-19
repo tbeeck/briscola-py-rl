@@ -77,12 +77,10 @@ def test_model_agent_plays_only_legal_cards_and_batches():
     from sb3_contrib.common.maskable.policies import MaskableActorCriticPolicy
     from sb3_contrib.common.wrappers import ActionMasker
 
-    from lib.action_mask_wrapper import SB3ActionMaskWrapper
-    from lib.briscola_env.briscola_env import BriscolaEnv
+    from lib.briscola_env.selfplay_env import SelfPlayEnv
 
-    env = SB3ActionMaskWrapper(BriscolaEnv(num_players=2))
+    env = ActionMasker(SelfPlayEnv(2), lambda e: e.action_mask())
     env.reset(seed=0)
-    env = ActionMasker(env, lambda e: e.action_mask())
     model = MaskablePPO(MaskableActorCriticPolicy, env, n_steps=64, batch_size=32)
     for det in (True, False):
         agent = ModelAgent(model, deterministic=det, seed=1)
