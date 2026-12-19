@@ -43,7 +43,7 @@ class SelfPlayEnv(gym.Env):
         self.fixed_seat = learner_seat
         self.reward_mode = reward_mode
         self.opponent = opponent
-        self.observation_space = spaces.Box(0, 255, shape=EMBEDDING_SHAPE, dtype=np.uint8)
+        self.observation_space = spaces.Box(0.0, 1.0, shape=EMBEDDING_SHAPE, dtype=np.float32)
         self.action_space = spaces.Discrete(40)
         self.game: BriscolaGame | None = None
         self.learner_seat = 0

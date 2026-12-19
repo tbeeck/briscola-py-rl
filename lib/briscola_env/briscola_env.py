@@ -31,7 +31,7 @@ class BriscolaEnv(AECEnv):
             name: spaces.Dict(
                 {
                     "observation": spaces.Box(
-                        low=0, high=255, shape=EMBEDDING_SHAPE, dtype=np.uint8
+                        low=0, high=1, shape=EMBEDDING_SHAPE, dtype=np.float32
                     ),
                     "action_mask": spaces.Box(
                         low=0, high=1, shape=(40,), dtype=np.int8
